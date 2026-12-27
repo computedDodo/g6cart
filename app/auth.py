@@ -1,3 +1,5 @@
+from datetime import timedelta
+from .navigation import MODULES, SHOP
 import re
 import click
 from flask import Blueprint, abort, redirect, render_template, request, session
@@ -104,8 +106,12 @@ def current():
         return User.query.filter_by(id=session["uid"], active=True).first()
 
 
+
+
+
 @auth.get("/")
-def home():
+@auth.get("/shop/<section>")
+def home(section="home"):
     user = current()
     if not user:
         return redirect("/login")
@@ -113,14 +119,59 @@ def home():
         return redirect("/admin/")
     if "CUSTOMER" not in {role.name for role in user.roles}:
         abort(403)
-    return render_template("index.html", page="home", profile=db.session.get(Profile, user.id))
+    if section not in SHOP:
+        abort(404)
+    return render_template("index.html", page=section, profile=db.session.get(Profile, user.id),
+                           user=user, nav=SHOP)
 
 
-@admin.get("/")
-def dashboard():
+@auth.post("/preferences")
+def preferences():
+    user = current()
+    if not user or "CUSTOMER" not in {r.name for r in user.roles}:
+        abort(403)
+    profile = db.session.get(Profile, user.id)
+    choice = request.form.get("updates")
+    if choice not in ("on", "off"):
+        abort(422)
+    if bool(profile.whatsapp_opt_in_at) != (choice == "on"):
+        profile.whatsapp_opt_in_at = now() if choice == "on" else None
+        db.session.add(Audit(user_id=user.id, action="updates_" + choice))
+        db.session.commit()
+    return redirect("/shop/profile")
+
+
+@admin.before_request
+def check_admin():
     user = current()
     if not user:
         abort(401)
     if "SUPER_ADMIN" not in {role.name for role in user.roles}:
         abort(403)
-    return render_template("index.html", page="admin", count=Profile.query.count())
+
+
+@admin.get("/")
+@admin.get("/<section>")
+def dashboard(section="overview"):
+    if section not in MODULES:
+        abort(404)
+    data = {}
+    if section in ("overview", "customers"):
+        base = Profile.query.join(User)
+        data.update(count=base.count(), active=base.filter(User.active.is_(True)).count(),
+                    opted=base.filter(Profile.whatsapp_opt_in_at.isnot(None)).count())
+    if section == "customers":
+        q = request.args.get("q", "").strip()[:80]
+        if q:
+            base = base.filter(Profile.full_name.contains(q, autoescape=True) |
+                               (Profile.matric_no == q.upper()))
+        index = max(1, min(request.args.get("p", 1, type=int), 100000))
+        rows = base.add_columns(User.active).order_by(
+            Profile.user_id.desc()).offset((index - 1) * 20).limit(21).all()
+        data.update(q=q, rows=rows[:20], more=len(rows) > 20, index=index)
+    if section in ("overview", "activity"):
+        data["events"] = [(e.action, (e.created_at + timedelta(hours=1)).strftime("%d %b %Y · %H:%M"))
+                          for e in Audit.query.order_by(Audit.id.desc()).limit(
+                              4 if section == "overview" else 50)]
+    return render_template("index.html", page=section, nav=MODULES, user=current(),
+                           operator=True, **data)

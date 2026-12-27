@@ -1,17 +1,32 @@
+{% macro icon(name) -%}<svg aria-hidden="true" viewBox="0 0 24 24"><use href="/static/icons.svg#{{name}}"/></svg>{%- endmacro %}
+{% macro brand() %}<a class="brand" href="/"><i>{{icon('cart')}}</i>G6Cart</a>{% endmacro %}
+{% macro logout() %}<form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button class="plain">{{icon('exit')}} Sign out</button></form>{% endmacro %}
+{% macro link(k) %}{{ '/admin/' if k=='overview' else '/admin/'+k if operator else '/' if k=='home' else '/shop/'+k }}{% endmacro %}
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Campus groceries · Development</title>
-<style>
-*{box-sizing:border-box}body{background:#f4f6ef;color:#133d2b;margin:0;font:16px/1.5 system-ui}
-main{max-width:440px;margin:5vh auto;padding:24px;background:white;border-radius:22px;overflow-wrap:anywhere}
-small{font-size:12px;letter-spacing:.1em;font-weight:700;color:#487055}
-h1{line-height:1.15}label{display:block;margin:14px 0;font-weight:550}
-input:not([type=checkbox]),button{font:inherit;display:block;width:100%;border:1px solid #adc3b7;border-radius:10px;padding:12px;margin-top:4px}
-button{background:#12633e;color:white;font-weight:700;cursor:pointer}a{color:#12633e}
-[role=alert]{color:#962820}p{margin-bottom:12px}
-</style>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{nav[page][0] if nav else 'Student groceries'}} · G6Cart</title>
+<link rel="stylesheet" href="/static/style.css"><script src="/static/ui.js" defer></script></head>
+<body class="{{ 'admin' if operator else 'student' if user else 'guest' }}">
+<header><div>
+{% if user %}<button class="float" id="toggle" aria-label="Open menu" aria-expanded="false" aria-controls="drawer">{{icon('menu')}}</button>{% endif %}
+{{ brand() }}
+<button class="theme" aria-label="Dark mode" title="Toggle dark mode">{{icon('moon')}}</button>
+{% if user %}<a class="avatar" aria-label="Profile" href="{{link('profile')}}">{{'SA' if operator else profile.full_name[0]|upper}}</a>{% endif %}
+</div></header>
+{% if user %}
+<dialog id="drawer" aria-label="Main menu">
+<div class="bar"><button class="float" id="close" aria-label="Close menu" autofocus>{{icon('close')}}</button>{{brand()}}</div>
+<nav>
+{% for k,v in nav.items() %}
+<a href="{{link(k)}}" {{ 'aria-current=page' if page==k }}>{{icon(v[2])}}{{v[0]}}{% if not v[4] %}<small>Planned</small>{% endif %}</a>
+{% endfor %}
+</nav>{{logout()}}<footer>G6Cart · v0.2.0</footer>
+</dialog>
+{% endif %}
 <main>
-<small>CAMPUS GROCERIES / LOCAL DEMO</small>
+{% if not user %}
+<section class="panel">
+<img src="/static/bag.svg" alt="" width="110">
 {% if error %}<p role="alert">{{error}}</p>{% endif %}
 {% set registering = page == 'register' %}
 {% if registering or page == 'login' %}
@@ -36,9 +51,53 @@ button{background:#12633e;color:white;font-weight:700;cursor:pointer}a{color:#12
 <button>{{ 'Create account' if registering else 'Sign in' }}</button>
 </form>
 <p><a href="{{'/login' if registering else '/register'}}">{{ 'Back to sign in' if registering else 'Create a student account' }}</a></p>
-{% else %}
-{% if page=='admin' %}<h1>Operations</h1><p>Registered students · {{count}}</p>
-{% else %}<h1>Welcome, {{profile.full_name}}</h1><p>WhatsApp order updates · {{ 'On' if profile.whatsapp_opt_in_at else 'Off' }}</p><p>No order window is scheduled yet.</p>{% endif %}
-<form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button>Sign out</button></form>
+{% endif %}</section>
+{% elif operator and page=='overview' %}
+<section class="hero"><div><small>SUPER ADMIN</small><h1>Operations</h1><a href="/admin/customers"><b>{{count}}</b> registered {{ 'student' if count==1 else 'students' }} {{icon('arrow')}}</a></div><img src="/static/bag.svg" alt=""></section>
+<div class="bar"><h2>Quick access</h2><button id="layout" class="plain">{{icon('list')}} <span>List view</span></button></div>
+<div id="tiles">
+{% for k,v in nav.items() if k!='overview' %}
+<a class="tile" href="{{link(k)}}"><div><i class="{{v[3]}}">{{icon(v[2])}}</i>{% if v[4] %}{{icon('arrow')}}{% else %}<small>Planned</small>{% endif %}</div><strong>{{v[0]}}</strong><span>{{v[1]}}</span></a>
+{% endfor %}
+</div>
+{% elif page=='customers' %}
+<h1>Customers</h1>
+<p>{{count}} registered · {{active}} active · {{opted}} opted in to WhatsApp</p>
+<form class="search"><input aria-label="Name or exact matric number" placeholder="Name or exact matric number" name="q" value="{{q}}" maxlength="80"><button>Find</button></form>
+{% if q %}<a href="/admin/customers">Clear search</a>{% endif %}
+<section class="panel">
+{% for row,enabled in rows %}<div class="row"><div><strong>{{row.full_name}}</strong><br>Matric · •••{{row.matric_no[-3:] if row.matric_no|length>4 else ''}}</div><small>{{'Active' if enabled else 'Inactive'}}</small></div>
+{% else %}{{ 'No matching customers.' if q or index>1 else 'No students have registered yet.' }}{% endfor %}
+</section>
+{% if index>1 %}<a href="{{url_for('admin.dashboard',section=page,p=index-1,q=q)}}">Previous</a>{% endif %}
+{% if more %}<a href="{{url_for('admin.dashboard',section=page,p=index+1,q=q)}}">Next</a>{% endif %}
+{% elif page=='profile' %}
+<h1>{{nav[page][0]}}</h1><section class="panel">
+<h2>{{'Super Admin' if operator else profile.full_name}}</h2><p>{{user.email}}</p>
+{% if not operator %}
+<p>Matric number · {{profile.matric_no}}<br>WhatsApp · {{profile.whatsapp}}<br>Residence · {{profile.residence or 'Not provided'}}</p>
+<form action="/preferences" method="post"><input type="hidden" name="csrf_token" value="{{csrf_token()}}">
+<p>WhatsApp order updates · {{'On' if profile.whatsapp_opt_in_at else 'Off'}}</p>
+<p>Demo only. No messages are sent.</p>
+<button name="updates" value="{{'off' if profile.whatsapp_opt_in_at else 'on'}}">{{'Turn off updates' if profile.whatsapp_opt_in_at else 'Send me order updates on WhatsApp.'}}</button>
+</form>{% endif %}{{logout()}}</section>
+{% elif page=='settings' %}
+<h1>Settings</h1><section class="panel"><h2>Appearance</h2><p>Saved on this browser.</p><button class="theme">{{icon('moon')}} Dark mode</button></section>
+{% elif page=='home' %}
+<section class="hero"><div><small>CAMPUS GROCERIES</small><h1>Welcome, {{profile.full_name}}</h1><span>Ordering hasn’t opened yet.</span></div><img src="/static/bag.svg" alt=""></section>
+<h2>Shop by category</h2>
+<div class="panel"><h3>The shelves are still empty</h3><p>Products and prices will appear here once the catalogue is ready.</p><a href="/shop/profile">View my profile →</a></div>
+{% elif page!='activity' %}
+<section class="panel"><i class="{{nav[page][3]}}">{{icon(nav[page][2])}}</i><h1>{{nav[page][0]}}</h1>
+<p>{{nav[page][1]}}</p><p>Planned for a future release.</p><a href="/">← Back to {{'operations' if operator else 'home'}}</a></section>
 {% endif %}
-</main></html>
+{% if events is defined %}
+<div class="bar"><h2>Recent activity</h2>{% if page=='overview' %}<a href="/admin/activity">View more</a>{% endif %}</div>
+<section class="panel">
+{% for event,time in events %}<div class="row"><span>{{{'created_CUSTOMER':'Student registered','created_SUPER_ADMIN':'Admin created','login':'Account sign-in','updates_on':'Updates enabled','updates_off':'Updates disabled'}.get(event,'Account activity')}}</span><small>{{time}} WAT</small></div>{% else %}No activity recorded.{% endfor %}
+</section>
+{% endif %}
+{% if user and page not in ('home','overview') %}<p><a href="/">← {{'Operations' if operator else 'Home'}}</a></p>{% endif %}
+<footer>G6Cart · Development v0.2.0</footer></main>
+{% if user and not operator %}<nav class="bottom">{% for k,v in nav.items() %}<a href="{{link(k)}}" {{'aria-current=page' if k==page}}>{{icon(v[2])}}{{v[0]}}</a>{% endfor %}</nav>{% endif %}
+</body></html>

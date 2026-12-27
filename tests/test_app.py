@@ -63,3 +63,35 @@ def test_admin(client):
         User.query.one().active = False
         db.session.commit()
     assert client.get("/admin/").status_code == 401
+
+
+def test_student_navigation(client):
+    post(client, "/register", data)
+    post(client, "/login", data)
+    for path in ("/", "/shop/profile", "/shop/orders", "/shop/cart"):
+        assert client.get(path).status_code == 200
+    for path in ("customers", "activity", "orders", "settings"):
+        assert client.get("/admin/" + path).status_code == 403
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', client.get("/shop/profile").data)[1].decode()
+    assert client.post("/preferences", data=dict(updates="on")).status_code == 400
+    for value in ("on", "off"):
+        assert client.post("/preferences", data=dict(updates=value, csrf_token=token)).status_code == 302
+        with client.application.app_context():
+            assert bool(Profile.query.one().whatsapp_opt_in_at) == (value == "on")
+
+
+def test_directory(client):
+    from app.navigation import MODULES
+    post(client, "/register", data)
+    email = "admin@example.org"
+    client.application.test_cli_runner().invoke(args=["create-admin", email],
+        input=(data["password"]+"\n")*2)
+    post(client, "/login", dict(data, email=email))
+    for key in MODULES:
+        assert client.get("/admin/"+key).status_code == 200
+    page = client.get("/admin/customers?q=ab%2F001").data
+    assert b"Demo Student" in page
+    assert b"AB/001" not in page and b"08012345678" not in page
+    assert b"Demo Student" not in client.get("/admin/customers?q=absent").data
+    assert b"Student registered" in client.get("/admin/activity").data
+    assert client.get("/admin/missing").status_code == 404
