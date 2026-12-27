@@ -331,7 +331,17 @@ def attach_inventory(admin, auth):
             key = change(action, session["uid"])
             db.session.add(Audit(user_id=session["uid"], action=f"{action} #{key}"))
             db.session.commit()
-            flash("Saved successfully.")
+            flash({
+                "supplier": "The supplier details have been saved.",
+                "archive": "The shop has been archived.",
+                "restore": "The shop has been restored. Republish any listings you want to show.",
+                "confirm": "Stock confirmation recorded. Check your selling price before publishing.",
+                "product": "Product saved. It will stay hidden until you publish a price.",
+                "publish": "Verified students can now see this product in the catalogue.",
+                "category": "The new category is ready to use.",
+                "hide": "The product is now hidden from students.",
+                "rate": "The default markup is ready for future publications."
+            }.get(action, "Saved successfully."), "success")
             if action in ("product", "confirm", "publish", "hide"):
                 dest += "?edit=" + str(key)
         except (IntegrityError, ValueError) as e:
@@ -339,7 +349,7 @@ def attach_inventory(admin, auth):
             flash(
                 str(e)
                 if isinstance(e, ValueError)
-                else "A matching record already exists. Check the name and pack size."
+                else "A matching record already exists. Check the name and pack size.", "error"
             )
             if action in (
                 "product",

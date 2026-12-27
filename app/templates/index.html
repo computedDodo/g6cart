@@ -20,18 +20,19 @@
 {% for k,v in nav.items() %}
 <a href="{{link(k)}}" {{ 'aria-current=page' if page==k }}>{{icon(v[2])}}{{v[0]}}{% if not v[4] %}<small>Planned</small>{% endif %}</a>
 {% endfor %}
-</nav>{{logout()}}<footer>G6Cart · v0.3.0</footer>
+</nav>{{logout()}}<footer>G6Cart · v0.3.1</footer>
 </dialog>
 {% endif %}
-<main>{% for message in get_flashed_messages() %}<p class="notice" role="status">{{message}}</p>{% endfor %}
+{% include 'feedback.html' %}
+<main>
 {% if not user %}
 <section class="panel">
 <img src="/static/bag.svg" alt="" width="110">
-{% if error %}<p role="alert">{{error}}</p>{% endif %}
+
 {% set registering = page == 'register' %}
 {% if registering or page == 'login' %}
 <h1>{{ 'Create an account' if registering else 'Sign in' }}</h1>
-{% if request.args.get('created') %}<p>Registration successful. Your account is under review. You can sign in after administrator approval.</p>{% endif %}
+
 <form method="post">
 <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
 {% if registering %}
@@ -54,7 +55,7 @@
 {% endif %}</section>
 {% elif operator and page=='overview' %}
 <section class="hero"><div><small>SUPER ADMIN</small><h1>Operations</h1><a href="/admin/customers"><b>{{count}}</b> registered {{ 'student' if count==1 else 'students' }} {{icon('arrow')}}</a></div><img src="/static/bag.svg" alt=""></section>
-<a class="notice" href="/admin/customers?state=pending">{{pending}} awaiting verification →</a><div class="bar"><h2>Quick access</h2><button id="layout" class="plain">{{icon('list')}} <span>List view</span></button></div>
+<a class="review-link" href="/admin/customers?state=pending">{{pending}} awaiting verification →</a><div class="bar"><h2>Quick access</h2><button id="layout" class="plain">{{icon('list')}} <span>List view</span></button></div>
 <div id="tiles">
 {% for k,v in nav.items() if k!='overview' %}
 <a class="tile" href="{{link(k)}}"><div><i class="{{v[3]}}">{{icon(v[2])}}</i>{% if v[4] %}{{icon('arrow')}}{% else %}<small>Planned</small>{% endif %}</div><strong>{{v[0]}}</strong><span>{{v[1]}}</span></a>
@@ -94,6 +95,6 @@
 </section>
 {% endif %}
 {% if user and page not in ('home','overview') %}<p><a href="/">← {{'Operations' if operator else 'Home'}}</a></p>{% endif %}
-<footer>G6Cart · Development v0.3.0</footer></main>
+<footer>G6Cart · Development v0.3.1</footer></main>
 {% if user and not operator %}<nav class="bottom">{% for k,v in nav.items() %}<a href="{{link(k)}}" {{'aria-current=page' if k==page}}>{{icon(v[2])}}{{v[0]}}</a>{% endfor %}</nav>{% endif %}
 </body></html>

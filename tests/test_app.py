@@ -321,3 +321,18 @@ def test_alternative_source_and_photo(client):
     assert not client.get(api).json["data"]
     with client.application.app_context():
         assert not Product.query.one().visible
+
+
+def test_feedback(client):
+    post(client, "/register", data)
+    page = client.get("/login")
+    assert b'data-kind="registered"' in page.data
+    assert b'data-kind="registered"' not in client.get("/login").data
+    blocked = post(client,"/login",data)
+    assert b'data-kind="pending"' in blocked.data
+    assert b'id="feedback"' in blocked.data
+    error = post(client,"/login",dict(data,password="wrong password"))
+    assert b'data-kind="error"' in error.data
+    assert b'role="alert"' not in error.data.split(b"</noscript>")[-1]
+    assert b'data-kind="failure"' in client.get("/missing",headers={"Accept":"text/html"}).data
+    assert client.get("/api/v1/catalogue").is_json

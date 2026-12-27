@@ -68,7 +68,7 @@ dialog small{margin-left:auto}
 .guest main{max-width:550px}
 .guest img{float:right;width:80px}
 .guest form{clear:both}
-.guest button{width:100%}
+.guest main form button{width:100%}
 label{display:block;margin:16px 0;font-size:15px;font-weight:550}
 input:not([type=checkbox]){display:block;background:var(--bg);border:1px solid var(--edge);width:100%;min-width:0;font-size:16px;margin-top:5px;padding:13px;color:var(--ink)}
 input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:var(--green)}
@@ -78,9 +78,9 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:v
 @media(max-width:370px){.tile{padding:11px}#tiles{gap:8px}.tile span{font-size:13px}i{width:38px;height:38px}.hero img{width:35%}.tile>div{gap:4px}}
 @media(prefers-reduced-motion:reduce){.tile{transition:none}}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}
-.pill,.notice{display:inline-block;padding:10px 14px;border-radius:24px;background:var(--soft);color:var(--green);font-size:14px;font-weight:650}
+.pill,.review-link{display:inline-block;padding:10px 14px;border-radius:24px;background:var(--soft);color:var(--green);font-size:14px;font-weight:650}
 .chosen{background:var(--btn);color:white}
-.notice{display:block;border-radius:14px;margin-top:14px;padding:14px}
+.review-link{display:block;border-radius:14px;margin-top:14px;padding:14px}
 select{width:100%;max-width:100%;color:var(--ink);font:inherit;display:block;margin:5px 0;padding:13px;background:var(--bg);border:1px solid var(--edge);border-radius:14px}
 summary{font-weight:700;cursor:pointer;color:var(--green)}
 summary::marker{font-size:12px}
@@ -95,3 +95,37 @@ summary::marker{font-size:12px}
 input[type=file]{display:block;width:100%;padding:10px 0;border:none}
 .art img{width:100%;aspect-ratio:1;display:block;border-radius:12px}
 .art:has(img){padding:0}
+header .brand,dialog .brand{white-space:nowrap;overflow-wrap:normal;flex:none}
+header>div{flex-wrap:nowrap}
+@media(max-width:370px){header>div{gap:6px;padding-inline:9px}header .brand{font-size:20px}header .avatar{width:36px;height:36px}}
+#feedback{
+  position:fixed;inset:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;
+  margin:0;border-radius:0;padding:clamp(10px,4vw,28px);overflow:auto;
+  background:radial-gradient(ellipse at 50% 15%,#19865c54,transparent 65%),#06261f9c;
+  --accent:var(--green);--wash:var(--soft);--solid:#08674b
+}
+#feedback[open]{display:flex;animation:reveal .18s ease-out}
+#feedback::backdrop{background:#05221c59;backdrop-filter:blur(7px)}
+#feedback[data-tone=danger]{--accent:#b82f3c;--wash:#ffeaed;--solid:#ad2836}
+#feedback[data-tone=wait]{--accent:#975608;--wash:#fff1ce}
+.dark #feedback[data-tone=danger]{--accent:#ff99a1;--wash:#502a32}
+.dark #feedback[data-tone=wait]{--accent:#ffd478;--wash:#48381d}
+.feedback-card{background:var(--paper);width:min(100%,460px);margin:auto;text-align:center;
+  padding:18px clamp(18px,6vw,32px) 24px;border-radius:30px;border:1px solid var(--edge);
+  box-shadow:0 20px 80px #00140f55;animation:arrive .32s cubic-bezier(.2,.9,.3,1.2)}
+.feedback-top{display:flex;align-items:center;justify-content:space-between;color:var(--green);font-size:21px;letter-spacing:-.8px}
+#feedback-close{border-radius:50%;width:44px;padding:0;color:var(--ink);background:var(--bg);font-size:28px;font-weight:400}
+.signal{width:114px;height:114px;display:grid;place-items:center;margin:26px auto 32px;
+ border-radius:50%;background:var(--wash);box-shadow:0 0 0 10px color-mix(in srgb,var(--wash) 50%,transparent)}
+.signal svg{width:86px;height:86px;stroke-width:4.5;color:var(--accent)}
+.signal path{display:none;stroke-width:6}
+[data-tone=good] .tick,[data-tone=danger] .cross,[data-tone=wait] .hand{display:block;stroke-dasharray:90;animation:trace .65s .12s ease-out backwards}
+#feedback-title{font-size:clamp(26px,7vw,34px);margin:0 auto 15px;letter-spacing:-.035em;text-wrap:balance}
+#feedback-text{margin:0 auto 28px;font-size:clamp(17px,4.5vw,20px);line-height:1.55;color:var(--muted);white-space:pre-line}
+#feedback-action{width:100%;min-height:55px;background:var(--solid);font-size:18px}
+#feedback small{display:block;color:var(--muted);margin-top:16px}
+@keyframes reveal{from{opacity:0}}
+@keyframes arrive{from{transform:translateY(18px) scale(.91)}}
+@keyframes trace{from{stroke-dashoffset:90}to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){#feedback[open],.feedback-card,#feedback path{animation:none}}
+@media(max-height:560px){.signal{margin:12px auto;height:72px;width:72px}.signal svg{width:58px;height:58px}.feedback-card{padding-block:10px}#feedback-text{margin-bottom:14px}}

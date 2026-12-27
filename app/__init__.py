@@ -2,7 +2,7 @@ import os
 from datetime import timedelta
 from uuid import uuid4
 from dotenv import load_dotenv
-from flask import Flask, g, jsonify
+from flask import Flask, g, jsonify, request, render_template
 from flask_migrate import Migrate
 from flask_wtf import CSRFProtect
 from werkzeug.exceptions import HTTPException
@@ -44,6 +44,16 @@ def create_app(config=None):
 
     @app.errorhandler(HTTPException)
     def error(exc):
+        if (request.headers.get("Sec-Fetch-Dest") == "document" or "text/html" in request.headers.get("Accept","")) and not request.path.startswith(("/api/", "/photos/")):
+            message = {
+                400: "This form may have expired. Open it again and check your details.",
+                401: "Please sign in to continue.",
+                403: "This action is unavailable for your account.",
+                404: "This page is unavailable. Return to your dashboard.",
+                409: "This record has changed. Reopen it to review its current status.",
+                413: "The upload is too large. Choose a smaller photo.",
+            }.get(exc.code, "We could not complete this request. Check the current status before trying again.")
+            return render_template("failure.html", error=message, kind="failure"), exc.code
         return jsonify(success=False, error={"code": f"HTTP_{exc.code}", "message": exc.name},
                        request_id=g.request_id), exc.code
 

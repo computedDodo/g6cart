@@ -1,0 +1,23 @@
+{% set messages = get_flashed_messages(with_categories=true) %}
+<div hidden id="feedback-data">
+{% if error %}<span data-kind="{{kind or 'error'}}">{{error}}</span>{% endif %}
+{% for category,text in messages %}<span data-kind="{{category}}">{{text}}</span>{% endfor %}
+</div>
+<noscript>{% if error %}<p role="alert">{{error}}</p>{% endif %}{% for category,text in messages %}<p role="status">{{text}}</p>{% endfor %}</noscript>
+<dialog id="feedback" aria-labelledby="feedback-title" aria-describedby="feedback-text">
+  <section class="feedback-card">
+    <div class="feedback-top"><b>G6Cart</b><button type="button" id="feedback-close" aria-label="Close notification">×</button></div>
+    <div class="signal" aria-hidden="true">
+      <svg viewBox="0 0 80 80">
+        <circle cx="40" cy="40" r="33"/>
+        <path class="tick" d="M23 41l11 11 24-25"/>
+        <path class="cross" d="M27 27l26 26M53 27L27 53"/>
+        <path class="hand" d="M40 19v21l13 8"/>
+      </svg>
+    </div>
+    <h1 id="feedback-title"></h1>
+    <p id="feedback-text"></p>
+    <button type="button" id="feedback-action" autofocus>Done</button>
+    <small>Tap anywhere to dismiss</small>
+  </section>
+</dialog>

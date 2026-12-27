@@ -95,7 +95,8 @@ def register():
         return render_template(
             "index.html", page="register", error="Email or matric number unavailable."
         ), 409
-    return redirect("/login?created=1")
+    flash("Your account is under review. An administrator must verify your identity before you can shop.", "registered")
+    return redirect("/login")
 
 
 @auth.route("/login", methods=["GET", "POST"])
@@ -146,6 +147,7 @@ def blocked(student):
     return render_template(
         "index.html",
         page="login",
+        kind=student.status if student else "error",
         error=msg.get(student.status if student else None, "Contact an administrator."),
     ), 403
 
@@ -207,6 +209,7 @@ def preferences():
         profile.whatsapp_opt_in_at = now() if choice == "on" else None
         db.session.add(Audit(user_id=user.id, action="updates_" + choice))
         db.session.commit()
+        flash("Your WhatsApp preference has been updated.", "success")
     return redirect("/shop/profile")
 
 
@@ -292,7 +295,7 @@ def review(uid):
         if not new or request.form.get("revision") != str(student.revision):
             abort(409)
         if len(reason) > 300 or (action in ("reject", "suspend") and not reason):
-            flash("Enter a reason of up to 300 characters for rejection or suspension.")
+            flash("Enter a reason of up to 300 characters for rejection or suspension.", "error")
             return redirect(request.path)
         if not target.active:
             abort(409)
@@ -311,7 +314,7 @@ def review(uid):
         )
         db.session.add(Audit(user_id=actor.id, action="student_" + action))
         db.session.commit()
-        flash("Student status updated to " + new + ".")
+        flash("Student status updated to " + new + ".", "success")
         return redirect(request.path)
     return render_template(
         "index.html",

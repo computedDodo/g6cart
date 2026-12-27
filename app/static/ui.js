@@ -73,3 +73,69 @@ if(byId('upload')){
     }
   };
 }
+
+// Action notifications stay visible until explicitly dismissed.
+const feedback = byId('feedback');
+if(feedback){
+  const styles={
+    success:['good','All done','Done'],
+    registered:['good','Registration successful','Done'],
+    pending:['wait','Account under review','Got it'],
+    rejected:['danger','Registration declined','Close'],
+    suspended:['danger','Account suspended','Close'],
+    error:['danger','Please try again','Retry'],
+    invalid:['danger','Check your details','Retry'],
+    failure:['danger','Request interrupted','Close']
+  };
+  const queue=[];
+  let focusAfter=null;
+  function showNext(){
+    if(feedback.open || !queue.length)return;
+    const {kind,text,field}=queue.shift();
+    const [tone,title,action]=styles[kind]||styles.error;
+    feedback.dataset.tone=tone;
+    byId('feedback-title').textContent=title;
+    byId('feedback-text').textContent=text;
+    byId('feedback-action').textContent=action;
+    focusAfter=field;
+    feedback.showModal();
+    feedback.scrollTop=0;
+  }
+  function notify(kind,text,field=null){
+    queue.push({kind,text,field});
+    showNext();
+  }
+  feedback.addEventListener('click',e=>{
+    const retry=e.target.closest('#feedback-action') && byId('feedback-action').textContent==='Retry';
+    if(!retry)focusAfter=null;
+    feedback.close();
+  });
+  feedback.addEventListener('cancel',()=>{focusAfter=null});
+  feedback.addEventListener('close',()=>{
+    if(focusAfter){
+      const detail=focusAfter.closest('details');
+      if(detail)detail.open=true;
+      focusAfter.focus();
+    }
+    focusAfter=null;
+    showNext();
+  });
+  for(const node of byId('feedback-data').children){
+    const kind=node.dataset.kind;
+    const field=kind==='error'?document.querySelector('main input[name=reason],main input[name=email],main input:not([type=hidden])'):null;
+    notify(kind,node.textContent,field);
+  }
+  document.addEventListener('invalid',e=>{
+    e.preventDefault();
+    if(feedback.open)return;
+    const el=e.target;
+    const label=el.labels?.[0]?.firstChild?.textContent.trim()||el.placeholder||'Required field';
+    notify('invalid',label+'\n'+el.validationMessage,el);
+  },true);
+  if(byId('upload')){
+    new MutationObserver(()=>{
+      const msg=byId('photoStatus').textContent;
+      if(msg.startsWith('Could not'))notify('error',msg,byId('upload'));
+    }).observe(byId('photoStatus'),{childList:true});
+  }
+}
