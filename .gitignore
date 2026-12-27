@@ -5,3 +5,26 @@ __pycache__/
 .pytest_cache/
 instance/
 *.sql
+
+# G6Cart development environment
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.log
+*.sql
+*.sqlite
+*.sqlite3
+*.db
+*.zip
+*.bak
+*.pem
+*.key
+.pytest_cache/
+instance/
+backups/
+.DS_Store
