@@ -28,3 +28,48 @@ if(layout){
   view(get('layout')==='list');
   layout.onclick=()=>{const list=!byId('tiles').classList.contains('list');view(list);save('layout',list?'list':'grid')};
 }
+if(byId('rule')){
+  const rule=byId('rule'),amount=document.querySelector('[name=amount]');
+  function estimate(){
+    const fixed=rule.value==='default';
+    amount.disabled=fixed;
+    amount.required=!fixed;
+    const cost=Number(byId('source').selectedOptions[0].dataset.cost);
+    const value=Number(fixed?rule.selectedOptions[0].dataset.rate:amount.value);
+    const sale=rule.value==='override'?value:rule.value==='fixed'?cost+value:cost*(1+value/100);
+    byId('estimate').textContent=(!fixed&&!amount.value)?'Enter a value to preview the price.':'Estimated selling price · ₦'+sale.toFixed(2);
+  }
+  rule.form.addEventListener('input',estimate);
+  estimate();
+}
+if(byId('upload')){
+  const input=byId('upload'),output=byId('photo'),note=byId('photoStatus');
+  input.onchange=async()=>{
+    output.value='';
+    const file=input.files[0];
+    if(!file)return;
+    input.disabled=true;
+    input.form.querySelector('button').disabled=true;
+    try{
+      const image=await createImageBitmap(file);
+      const side=Math.min(image.width,image.height);
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=128;
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='white';ctx.fillRect(0,0,128,128);
+      ctx.drawImage(image,(image.width-side)/2,(image.height-side)/2,side,side,0,0,128,128);
+      image.close();
+      const rgba=ctx.getImageData(0,0,128,128).data;
+      let rgb='';
+      for(let i=0;i<rgba.length;i+=4)rgb+=String.fromCharCode(rgba[i],rgba[i+1],rgba[i+2]);
+      output.value=btoa(rgb);
+      note.textContent='Square thumbnail ready.';
+    }catch{
+      input.value='';
+      note.textContent='Could not read this photo. Choose a different one.';
+    }finally{
+      input.disabled=false;
+      input.form.querySelector('button').disabled=false;
+    }
+  };
+}

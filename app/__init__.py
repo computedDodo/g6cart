@@ -22,7 +22,7 @@ def create_app(config=None):
         SESSION_COOKIE_SECURE=mode in ("staging", "production"),
         SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
         PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),
-        MAX_CONTENT_LENGTH=32768,
+        MAX_CONTENT_LENGTH=262144,
     )
     app.config.update(config or {})
     if len(app.config["SECRET_KEY"] or "") < 32:

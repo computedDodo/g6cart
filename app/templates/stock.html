@@ -1,0 +1,78 @@
+{% macro start(action,id='') %}
+<form method="post" enctype="multipart/form-data" action="/admin/stock/{{action}}">
+<input type="hidden" name="csrf_token" value="{{csrf_token()}}">
+<input type="hidden" name="id" value="{{id}}">
+{% endmacro %}
+{% macro entry(label,name,max=120,val='',required=true) %}
+<label>{{label}}<input name="{{name}}" maxlength="{{max}}" value="{{val}}" {{'required' if required}}></label>
+{% endmacro %}
+{% macro num(label,name,step='0.01',required=true) %}
+<label>{{label}}<input type="number" inputmode="decimal" step="{{step}}" min="0" name="{{name}}" {{'required' if required}}></label>
+{% endmacro %}
+<div class="chips">{% for key in ['suppliers','inventory','pricing'] %}<a href="/admin/{{key}}" class="pill {{'chosen' if key==page}}">{{nav[key][0]}}</a>{% endfor %}</div>
+{% if page=='suppliers' %}
+<h1>Shops</h1><p>Private supplier details · {{suppliers|length}} on file</p>
+<details class="panel" {{'open' if shop or not suppliers}}><summary>{{'Edit shop' if shop else '+ Add a shop'}}</summary>
+{{start('supplier',shop.id if shop else '')}}
+{{entry('Shop name','name',120,shop.name if shop else '')}}
+{{entry('Contact person or phone','contact',120,shop.contact if shop else '')}}
+{{entry('Location','location',200,shop.location if shop else '')}}
+{{entry('Private notes (optional)','notes',300,shop.notes if shop else '',false)}}
+<button>Save shop</button></form></details>
+{% for s in suppliers %}<section class="panel"><small class="pill">{{'Active' if s.active else 'Archived'}}</small><h2>{{s.name}}</h2>
+<p>{{s.contact}} · {{s.location}}</p>{{s.notes}}
+<div class="bar"><a href="/admin/suppliers?edit={{s.id}}">Edit shop</a>{{start('archive' if s.active else 'restore',s.id)}}<button class="plain">{{'Archive' if s.active else 'Restore'}}</button></form></div></section>{% endfor %}
+{% elif product %}
+<h1>{{product.name}} · {{product.unit}}</h1>
+{% if product.id in public %}<section class="panel"><strong>Published · ₦{{public[product.id]}}</strong>{{start('hide',product.id)}}<button class="plain">Hide from catalogue</button></form></section>{% else %}<p>Hidden from students until you publish.</p>{% endif %}
+{% elif page=='pricing' %}
+<h1>Pricing</h1><section class="panel"><strong>Default markup · {{rate.percent|string+'%' if rate else 'Not set'}}</strong>
+<p>Used for future publications only. Existing prices stay unchanged.</p>
+{{start('rate')}}{{num('Percentage (%)','percent')}}<button>Save default</button></form></section>
+{% else %}
+<h1>Inventory</h1>
+<details class="panel" {{'open' if not categories}}><summary>+ Add a category</summary>
+{{start('category')}}{{entry('Category name','name',80)}}<button>Add category</button></form></details>
+{% endif %}
+{% if page=='inventory' and categories %}
+<details class="panel" {{'open' if not products and not product}}><summary>{{'Edit product' if product else '+ New product'}}</summary>
+{{start('product',product.id if product else '')}}
+{{entry('Product name','name',120,product.name if product else '')}}
+<label>Category<select name="category" required>{% for c in categories %}<option value="{{c.id}}" {{'selected' if product and product.category_id==c.id}}>{{c.name}}</option>{% endfor %}</select></label>
+{% if not product %}{{entry('Unit or pack size, e.g. 1 kg bag','unit',48)}}{% else %}<p>Create a separate item for a different pack size. Editing hides this listing until republished.</p>{% endif %}
+{% if product and product.photo %}<img width="110" src="/photos/{{product.id}}" alt="Current product"><label><input type="checkbox" name="remove_photo"> Remove photo</label>{% endif %}
+<label>Product photo (optional)<input type="file" accept="image/png,image/jpeg,image/webp" id="upload"></label><input type="hidden" name="photo" id="photo"><small id="photoStatus">Cropped to a square. The illustration is used if no photo is supplied.</small>
+<label>Product illustration<select name="image">{% for key,icon in icons.items() %}<option value="{{key}}" {{'selected' if product and product.image==key}}>{{icon}} {{key|title}}</option>{% endfor %}</select></label>
+{{entry('Customer description (optional)','description',400,product.description if product else '',false)}}
+<button>Save product</button></form></details>
+{% endif %}
+{% if product %}
+<section class="panel"><h2>Confirm stock</h2>
+{% if suppliers|selectattr('active')|list %}
+{{start('confirm',product.id)}}
+<label>Shop<select name="supplier">{% for s in suppliers if s.active %}<option value="{{s.id}}">{{s.name}}</option>{% endfor %}</select></label>
+{{num('Purchase cost per '+product.unit+' (₦)','cost')}}
+{{num('Available units · 0 for out of stock','quantity','0.001')}}
+{{entry('Private confirmation notes (optional)','notes',300,'',false)}}
+<p>A new confirmation at the selected source hides the listing until you republish. Add another shop to record an alternative.</p>
+<button>Record confirmation</button></form>
+{% else %}<a href="/admin/suppliers">Add an active shop first →</a>{% endif %}
+</section>
+<section class="panel"><h2>Publish a selling price</h2>
+{% set eligible = recent.values()|selectattr('source.supplier.active')|selectattr('quantity')|list %}
+{% if eligible %}
+{{start('publish',product.id)}}
+<label>Choose preferred source<select name="confirmation" id="source">{% for r in eligible %}<option value="{{r.id}}" data-cost="{{r.cost}}">{{r.source.supplier.name}} · ₦{{r.cost}} · {{r.quantity}} units</option>{% endfor %}</select></label>
+<label>Pricing method<select name="rule" id="rule">{% if rate %}<option value="default" data-rate="{{rate.percent}}">Default · {{rate.percent}}%</option>{% endif %}<option value="percent">Percentage markup (%)</option><option value="fixed">Fixed markup (₦)</option><option value="override">Exact selling price (₦)</option></select></label>
+{{num('Value for custom method','amount','0.01',false)}}
+<p id="estimate" aria-live="polite"></p>
+<button>Publish to students</button></form>
+{% else %}<p>Confirm a positive quantity from an active shop first.</p>{% endif %}</section>
+<h2>Price history</h2>
+{% for r in prices %}<div class="panel"><strong>₦{{r.sale}} · {{r.confirmation.source.supplier.name}}</strong><p>Cost ₦{{r.confirmation.cost}} · {{r.rule}} {{r.amount}}{{'%' if r.rule in ('default','percent')}}</p><small>{{r.recorded|wat}} · {{r.actor.email}}</small></div>{% else %}No published prices.{% endfor %}
+<h2>Stock history</h2>
+{% for r in confirmations %}<div class="panel"><b>{{r.source.supplier.name}} · ₦{{r.cost}}</b><p>{{r.quantity}} units · {{r.notes}}</p><small>{{r.recorded|wat}} · {{r.actor.email}}</small></div>{% else %}No confirmations.{% endfor %}
+{% elif page!='suppliers' %}
+<h2>Products</h2><form class="search"><input name="q" value="{{q}}" placeholder="Search products" aria-label="Search products"><button>Find</button></form>
+{% for p in products %}<a class="row panel" href="/admin/inventory?edit={{p.id}}"><span>{{icons[p.image]}} {{p.name}} · {{p.unit}}<br><small>{{p.category.name}}</small></span><strong>{{'₦'+public[p.id]|string if p.id in public else 'Hidden'}} →</strong></a>{% else %}<p>No matching products.</p>{% endfor %}
+{% endif %}

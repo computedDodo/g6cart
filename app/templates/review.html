@@ -1,0 +1,33 @@
+{% if student %}
+<a href="/admin/customers?state=pending">← Pending reviews</a>
+<section class="panel">
+<small class="pill">{{student.status|title}}</small>
+<h1>{{student.full_name}}</h1>
+{% for key,val in [('Matric number',student.matric_no),('Email',target.email),('WhatsApp',student.whatsapp),('Residence',student.residence),('Registered',target.created_at|wat)] %}
+<div class="row"><b>{{key}}</b><span>{{val or 'Not supplied'}}</span></div>{% endfor %}
+{% if target.active %}
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{csrf_token()}}">
+<input type="hidden" name="revision" value="{{student.revision}}">
+{% if student.status=='pending' %}<p>Confirm the student's identity and matric number against a trusted source before activating this account.</p>{% endif %}
+<label>Private review note<input name="reason" maxlength="300" placeholder="Required to reject or suspend" {{ 'required' if student.status=='verified' }}></label>
+<div class="chips">
+{% for action in actions %}<button name="action" value="{{action}}" class="{{'danger' if action in ['reject','suspend']}}">{{{'approve':'Verify & Activate','reject':'Reject registration','suspend':'Suspend account','reactivate':'Reactivate account','reopen':'Return to review'}[action]}}</button>{% endfor %}
+</div></form>
+{% else %}<p>This login is disabled separately.</p>{% endif %}
+</section>
+<h2>Review history</h2>
+{% for r in history %}<div class="panel"><strong>{{r.action|title}}</strong> · {{r.recorded|wat}}<p>{{r.actor.email}}</p>{{r.reason}}</div>{% else %}No decisions yet.{% endfor %}
+{% else %}
+<h1>Customers</h1>
+<p>{{count}} registered · {{active}} verified and active · {{pending}} pending</p>
+<div class="chips">{% for k in ['']+states.keys()|list %}<a class="pill {{'chosen' if k==state}}" href="{{url_for('admin.dashboard',section=page,state=k,q=q)}}">{{(k or 'All')|title}}</a>{% endfor %}</div>
+<form class="search"><input type="hidden" name="state" value="{{state}}"><input aria-label="Search customers" placeholder="Name or exact matric number" name="q" value="{{q}}" maxlength="80"><button>Find</button></form>
+{% if q %}<a href="/admin/customers">Clear search</a>{% endif %}
+<section class="panel">
+{% for row,enabled in rows %}<a class="row" href="/admin/customers/{{row.user_id}}"><div><strong>{{row.full_name}}</strong><br>Matric · •••{{row.matric_no[-3:] if row.matric_no|length>4 else ''}}</div><small>{{row.status|title if enabled else 'Disabled'}} →</small></a>
+{% else %}No matching customers.{% endfor %}
+</section>
+{% if index>1 %}<a href="{{url_for('admin.dashboard',section=page,p=index-1,q=q,state=state)}}">Previous</a>{% endif %}
+{% if more %}<a href="{{url_for('admin.dashboard',section=page,p=index+1,q=q,state=state)}}">Next</a>{% endif %}
+{% endif %}

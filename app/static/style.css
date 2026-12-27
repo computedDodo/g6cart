@@ -77,3 +77,21 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:v
 @media(min-width:960px){#tiles{grid-template-columns:repeat(4,minmax(0,1fr))}main,header>div{padding-inline:32px}}
 @media(max-width:370px){.tile{padding:11px}#tiles{gap:8px}.tile span{font-size:13px}i{width:38px;height:38px}.hero img{width:35%}.tile>div{gap:4px}}
 @media(prefers-reduced-motion:reduce){.tile{transition:none}}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}
+.pill,.notice{display:inline-block;padding:10px 14px;border-radius:24px;background:var(--soft);color:var(--green);font-size:14px;font-weight:650}
+.chosen{background:var(--btn);color:white}
+.notice{display:block;border-radius:14px;margin-top:14px;padding:14px}
+select{width:100%;max-width:100%;color:var(--ink);font:inherit;display:block;margin:5px 0;padding:13px;background:var(--bg);border:1px solid var(--edge);border-radius:14px}
+summary{font-weight:700;cursor:pointer;color:var(--green)}
+summary::marker{font-size:12px}
+.danger{background:#a33430}
+.search{margin:15px 0}
+.row.panel{padding:16px}
+.art{text-align:center;background:var(--soft);border-radius:16px;font-size:48px;padding:8px}
+.tile summary{list-style:none}
+.tile summary span{margin-bottom:8px}
+.tile summary b{color:var(--green)}
+.search button{flex-shrink:0;white-space:nowrap}
+input[type=file]{display:block;width:100%;padding:10px 0;border:none}
+.art img{width:100%;aspect-ratio:1;display:block;border-radius:12px}
+.art:has(img){padding:0}
