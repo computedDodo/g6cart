@@ -1,3 +1,4 @@
+from . import ordering
 from .inventory import catalogue_data, stock_page, attach_inventory
 from datetime import timedelta
 from .navigation import MODULES, SHOP
@@ -95,7 +96,10 @@ def register():
         return render_template(
             "index.html", page="register", error="Email or matric number unavailable."
         ), 409
-    flash("Your account is under review. An administrator must verify your identity before you can shop.", "registered")
+    flash(
+        "Your account is under review. An administrator must verify your identity before you can shop.",
+        "registered",
+    )
     return redirect("/login")
 
 
@@ -154,6 +158,14 @@ def blocked(student):
 
 @auth.before_app_request
 def enforce_verification():
+    if request.method == "POST" and request.endpoint in (
+        "admin.manage",
+        "admin.write",
+        "admin.review",
+        "auth.place",
+        "auth.edit_cart",
+    ):
+        ordering.lock_writes()
     if request.endpoint in {
         "auth.login",
         "auth.register",
@@ -193,6 +205,7 @@ def home(section="home"):
         user=user,
         nav=SHOP,
         **catalogue_data(section),
+        **ordering.customer_data(section, user.id),
     )
 
 
@@ -229,7 +242,11 @@ def dashboard(section="overview"):
         abort(404)
     if section in ("inventory", "suppliers", "pricing"):
         return stock_page(section)
-    data = {}
+    data = (
+        ordering.admin_data(section)
+        if section in ("overview", "windows", "orders")
+        else {}
+    )
     if section in ("overview", "customers"):
         base = Profile.query.join(User)
         data.update(
@@ -295,7 +312,10 @@ def review(uid):
         if not new or request.form.get("revision") != str(student.revision):
             abort(409)
         if len(reason) > 300 or (action in ("reject", "suspend") and not reason):
-            flash("Enter a reason of up to 300 characters for rejection or suspension.", "error")
+            flash(
+                "Enter a reason of up to 300 characters for rejection or suspension.",
+                "error",
+            )
             return redirect(request.path)
         if not target.active:
             abort(409)
@@ -330,3 +350,5 @@ def review(uid):
 
 
 attach_inventory(admin, auth)
+
+ordering.attach(admin, auth)

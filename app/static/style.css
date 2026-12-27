@@ -129,3 +129,18 @@ header>div{flex-wrap:nowrap}
 @keyframes trace{from{stroke-dashoffset:90}to{stroke-dashoffset:0}}
 @media(prefers-reduced-motion:reduce){#feedback[open],.feedback-card,#feedback path{animation:none}}
 @media(max-height:560px){.signal{margin:12px auto;height:72px;width:72px}.signal svg{width:58px;height:58px}.feedback-card{padding-block:10px}#feedback-text{margin-bottom:14px}}
+.timing{background:var(--soft);margin-top:18px}
+.timing b{font-variant-numeric:tabular-nums;color:var(--green)}
+.timing p{font-size:14px;margin:8px 0}
+.timing a{display:block;margin-top:8px}
+.add,#place{width:100%;margin-top:12px;font-size:15px;padding:11px 5px}
+button:disabled{opacity:.55;cursor:default}
+.quant{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.quant input[type=number]{width:80px;margin:0}
+fieldset{border:1px solid var(--edge);border-radius:14px;margin:15px 0;min-width:0}
+.check{display:flex;gap:8px}
+.check input{flex:none}
+.check small{font-weight:400}
+input[type=radio]{width:20px!important;margin:0!important;display:inline-block!important;vertical-align:middle;accent-color:var(--green)}
+.panel details{margin:16px 0}
+input[type=datetime-local]{min-width:0;max-width:100%}

@@ -1,0 +1,12 @@
+<h1>{{'Customer orders' if operator else 'Your orders'}}</h1>
+{% if operator %}<form><label>Order window<select name="window"><option value="">All windows</option>{% for w in all_windows %}<option value="{{w.id}}" {{'selected' if request.args.get('window')==w.id|string}}>#{{w.id}} · {{w.starts|wat}}</option>{% endfor %}</select></label><button>Filter</button></form>{% endif %}
+{% for order in orders %}
+<section class="panel">
+<div class="bar"><strong>#{{order.public_ref}}</strong><small class="pill">{{order_state(order)|replace('_',' ')|title}}</small></div>
+<p>{{order.created|wat}} · {{order.method|title}}</p>
+{% for line in order.items %}<div class="row"><span>{{line.name}} · {{line.unit}}<br>{{line.quantity}} × ₦{{line.sale}}</span><b>₦{{line.total}}</b></div>{% endfor %}
+<div class="row">Subtotal <b>₦{{order.subtotal}}</b></div><div class="row">Delivery <b>₦{{order.fee}}</b></div>
+<div class="row"><strong>Total</strong><b>₦{{order.total}}</b></div>
+<p>{{order.location}}<br>{{order.instructions}}</p>
+{% if order_state(order)=='PENDING_PAYMENT' %}<small>Payment has not been collected. This order is excluded from procurement.</small>{% endif %}</section>
+{% else %}<section class="panel">No orders yet.</section>{% endfor %}

@@ -328,11 +328,207 @@ def test_feedback(client):
     page = client.get("/login")
     assert b'data-kind="registered"' in page.data
     assert b'data-kind="registered"' not in client.get("/login").data
-    blocked = post(client,"/login",data)
+    blocked = post(client, "/login", data)
     assert b'data-kind="pending"' in blocked.data
     assert b'id="feedback"' in blocked.data
-    error = post(client,"/login",dict(data,password="wrong password"))
+    error = post(client, "/login", dict(data, password="wrong password"))
     assert b'data-kind="error"' in error.data
     assert b'role="alert"' not in error.data.split(b"</noscript>")[-1]
-    assert b'data-kind="failure"' in client.get("/missing",headers={"Accept":"text/html"}).data
+    assert (
+        b'data-kind="failure"'
+        in client.get("/missing", headers={"Accept": "text/html"}).data
+    )
     assert client.get("/api/v1/catalogue").is_json
+
+
+@pytest.fixture
+def shop(client):
+    from datetime import datetime
+
+    t = [datetime(2026, 12, 27, 7)]
+    client.application.config["ORDER_CLOCK"] = lambda: t[0]
+    post(client, "/register", data)
+    approve_fixture(client)
+    post(client, "/login", data)
+    a = admin_for(client)
+
+    def stock(op, **kw):
+        assert send(a, "/admin/stock/" + op, **kw).status_code == 302
+
+    stock("category", name="Food")
+    for i, label in enumerate(["Rice", "Beans"], 1):
+        stock(
+            "supplier",
+            name="Private shop " + str(i),
+            location="Lafia",
+            contact="Private",
+        )
+        stock("product", name=label, unit="1 kg", image="rice", category=1)
+        stock("confirm", id=i, supplier=i, cost="1000", quantity="3")
+        stock("publish", id=i, confirmation=i, rule="percent", amount="10")
+    schedule = dict(
+        start="2026-12-27T08:00",
+        hours="2",
+        prices=["1", "2"],
+        pickup="Gate 2",
+        fee="250",
+    )
+    assert send(a, "/admin/windows/schedule", **schedule).status_code == 302
+    assert b"Recent changes" in a.get("/admin/windows").data
+    assert (
+        client.get("/api/v1/windows/current").json["data"]["status"]
+        == "OPEN_FOR_ORDERS"
+    )
+
+    def write(path, **kw):
+        token = re.search(
+            rb'name="csrf_token" value="([^"]+)"', client.get("/shop/cart").data
+        )[1].decode()
+        return client.post(path, data=dict(kw, csrf_token=token))
+
+    for i in (1, 2):
+        write("/cart", product=i, price=i, quantity=1, action="add")
+    quote = write("/api/v1/cart/validate").json["data"]["quote"]
+    assert quote
+    return a, t, write, quote, schedule
+
+
+def test_cutoff(client, shop):
+    from datetime import datetime
+    from app.models import Order, CartLine
+
+    a, t, write, quote, schedule = shop
+    t[0] = datetime(2026, 12, 27, 7, 55)
+    assert (
+        client.get("/api/v1/windows/current").json["data"]["status"]
+        == "CHECKOUT_CLOSED"
+    )
+    r = write("/api/v1/orders/checkout", method="pickup", quote=quote)
+    assert r.status_code == 409 and r.json["error"]["code"] == "WINDOW_CHECKOUT_CLOSED"
+    assert b'id="place" disabled' in client.get("/shop/cart").data
+    t[0] = datetime(2026, 12, 27, 8)
+    assert client.get("/api/v1/windows/current").json["data"]["id"] == 2
+    assert (
+        write("/api/v1/orders/checkout", method="pickup", quote=quote).status_code
+        == 409
+    )
+    with client.application.app_context():
+        assert not Order.query.count() and CartLine.query.count() == 2
+
+
+def test_checkout(client, shop):
+    from datetime import datetime
+    from app.models import Order
+
+    a, t, write, quote, schedule = shop
+    t[0] = datetime(2026, 12, 27, 7, 54, 59)
+    payload = dict(method="delivery", quote=quote, total="1", status="PAID")
+    path = "/api/v1/orders/checkout"
+    assert write(path, **payload).status_code == 409
+    payload.update(location="Hostel 5", instructions="Call at gate")
+    for i in range(2):
+        result = write(path, **payload)
+        assert result.json["data"] == dict(
+            reference="01-001", status="PENDING_PAYMENT", total="2450.00"
+        )
+    assert b"01-001" in a.get("/admin/orders?window=1").data
+    send(
+        a, "/admin/stock/publish", id=1, confirmation=1, rule="override", amount="2000"
+    )
+    with client.application.app_context():
+        order = Order.query.one()
+        assert len(order.items) == 2 and order.items[0].sale == 1100
+    body = client.get("/shop/orders").data
+    assert b"2450.00" in body and b"Private shop" not in body
+    t[0] = datetime(2026, 12, 27, 8)
+    assert b"Payment Expired" in client.get("/shop/orders").data
+
+
+def test_cart_changes(client, shop):
+    from app.models import Order
+
+    a, t, write, quote, schedule = shop
+    write("/cart", product=1, price=1, quantity=5, action="set")
+    assert write("/api/v1/cart/validate").json["data"]["subtotal"] == "2200.00"
+    write("/cart", product=1, price=1, quantity=2, action="set")
+    path = "/api/v1/orders/checkout"
+    assert write(path, method="pickup", quote=quote).status_code == 409
+    updated = write("/api/v1/cart/validate").json["data"]["quote"]
+    send(a, "/admin/stock/publish", id=1, confirmation=1, rule="override", amount=1300)
+    assert write(path, method="pickup", quote=updated).status_code == 409
+    write("/cart", product=1, action="remove")
+    pickup = write("/api/v1/cart/validate").json["data"]["quote"]
+    assert write("/checkout", method="pickup", quote=pickup).location == "/shop/orders"
+    with client.application.app_context():
+        assert Order.query.one().total == 1100
+
+
+def test_window_controls(client, shop):
+    from app.models import Window, WindowEvent
+
+    a, t, write, quote, schedule = shop
+    assert write("/admin/windows/schedule", **schedule).status_code == 403
+    send(a, "/admin/windows/schedule", **schedule)
+
+    def override(action, revision, reason="Demo"):
+        send(
+            a,
+            "/admin/windows/override",
+            action=action,
+            revision=revision,
+            window=1,
+            reason=reason,
+            minutes=10,
+        )
+
+    override("pause", 1, "")
+    override("extend", 1)
+    override("pause", 1)
+    assert client.get("/api/v1/windows/current").json["data"]["status"] == "PAUSED"
+    assert (
+        write("/api/v1/orders/checkout", method="pickup", quote=quote).status_code
+        == 409
+    )
+    override("resume", 2)
+    override("cancel", 3)
+    with client.application.app_context():
+        assert Window.query.count() == 2
+        assert WindowEvent.query.count() == 5
+        assert db.session.get(Window, 1).override == "CANCELLED"
+
+
+def test_stock_hold_and_owner_scope(client, shop):
+    from datetime import datetime
+    from app.models import Order
+
+    a, t, write, quote, schedule = shop
+    other = client.application.test_client()
+    second = dict(
+        data, email="second@example.org", matric="ABC123", name="Another student"
+    )
+    post(other, "/register", second)
+    with client.application.app_context():
+        Profile.query.filter_by(matric_no="ABC123").one().status = "verified"
+        db.session.commit()
+    post(other, "/login", second)
+
+    def submit(path, **kw):
+        token = re.search(
+            rb'name="csrf_token" value="([^"]+)"', other.get("/shop/cart").data
+        )[1].decode()
+        return other.post(path, data=dict(kw, csrf_token=token))
+
+    submit("/cart", action="add", product=1, price=1, quantity=3)
+    other_quote = submit("/api/v1/cart/validate").json["data"]["quote"]
+    path = "/api/v1/orders/checkout"
+    assert submit(path, quote=quote, method="pickup").status_code == 409
+    assert write(path, quote=quote, method="pickup").status_code == 200
+    assert submit(path, quote=other_quote, method="pickup").status_code == 409
+    assert b"01-001" not in other.get("/shop/orders").data
+    t[0] = datetime(2026, 12, 27, 8)
+    fresh = submit("/api/v1/cart/validate").json["data"]["quote"]
+    assert (
+        submit(path, quote=fresh, method="pickup").json["data"]["reference"] == "02-001"
+    )
+    with client.application.app_context():
+        assert Order.query.count() == 2

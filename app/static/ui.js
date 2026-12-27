@@ -139,3 +139,41 @@ if(feedback){
     }).observe(byId('photoStatus'),{childList:true});
   }
 }
+
+const checkout=byId('checkout');
+if(checkout){
+  function totals(){
+    const delivery=checkout.elements.method?.value==='delivery';
+    const fee=delivery?Math.round(Number(checkout.dataset.fee)*100):0;
+    const cents=Math.round(Number(checkout.dataset.subtotal)*100);
+    byId('delivery-cost').textContent='₦'+(fee/100).toFixed(2);
+    byId('grand-total').textContent='₦'+((fee+cents)/100).toFixed(2);
+    if(byId('location')){
+      byId('location').hidden=!delivery;
+      byId('location').querySelectorAll('input').forEach(el=>el.required=delivery);
+    }
+  }
+  checkout.addEventListener('change',totals);
+  window.addEventListener('pageshow',totals);
+  totals();
+}
+const timing=document.querySelector('.timing');
+if(timing){
+  const start=Date.now(),server=Date.parse(timing.dataset.now);
+  const target=Date.parse(timing.dataset.cutoff||timing.dataset.next);
+  const end=Date.parse(timing.dataset.end);
+  function count(){
+    if(!Number.isFinite(target))return;
+    const now=server+Date.now()-start;
+    const remaining=Math.ceil((target-now)/1000);
+    if(remaining<=0){
+      if(byId('place'))byId('place').disabled=true;
+      byId('countdown').textContent=now<end?'Checkout closed':'Refresh to update';
+      if(now<end)timing.querySelector('strong').textContent='Finalization buffer';
+      else timing.querySelector('strong').textContent='Schedule changed';
+      return;
+    }
+    byId('countdown').textContent=[Math.floor(remaining/3600),Math.floor(remaining/60)%60,remaining%60].map(n=>String(n).padStart(2,'0')).join(':');
+  }
+  count();setInterval(count,1000);
+}

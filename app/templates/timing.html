@@ -1,0 +1,6 @@
+<section class="panel timing" data-now="{{server_time}}" {% if window %}data-end="{{window.ends.isoformat()}}Z" data-cutoff="{{window.cutoff.isoformat()}}Z"{% elif upcoming %}data-next="{{upcoming.starts.isoformat()}}Z"{% endif %}>
+<div class="bar"><strong>{{{'OPEN_FOR_ORDERS':'Open for orders','CHECKOUT_CLOSED':'Checkout closed','PAUSED':'Orders paused','NO_WINDOW':'Ordering closed'}.get(phase,phase)}}</strong><b id="countdown" aria-live="off"></b></div>
+{% if window %}<p>Checkout cutoff · {{window.cutoff|wat_exact}}<br>Window ends · {{window.ends|wat_exact}}</p>{% endif %}
+{% if upcoming %}<small>Next window · {{upcoming.starts|wat_exact}}</small>{% elif not window %}<p>No upcoming window scheduled.</p>{% endif %}
+{% if operator and page!='windows' %}<a href="/admin/windows">Manage windows →</a>{% endif %}
+</section>

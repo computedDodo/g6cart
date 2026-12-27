@@ -157,3 +157,99 @@ class DefaultRate(db.Model):
     percent = db.Column(db.Numeric(12, 2), nullable=False)
     actor_id = ref("users")
     recorded = db.Column(db.DateTime, default=now, nullable=False)
+
+
+class ScheduleLock(db.Model):
+    __tablename__ = "schedule_lock"
+    id = pk()
+    version = db.Column(db.Integer, nullable=False)
+
+
+class Window(db.Model):
+    __tablename__ = "order_windows"
+    id = pk()
+    starts = db.Column(db.DateTime, nullable=False, index=True)
+    ends = db.Column(db.DateTime, nullable=False)
+    override = label(20)
+    pickup = label(200)
+    fee = db.Column(db.Numeric(12, 2))
+    grace = db.Column(db.Integer, nullable=False)
+    sequence = db.Column(db.Integer, nullable=False, default=0)
+    revision = db.Column(db.Integer, nullable=False, default=1)
+
+    @property
+    def cutoff(self):
+        from datetime import timedelta
+
+        return self.ends - timedelta(minutes=5)
+
+
+class WindowEvent(db.Model):
+    __tablename__ = "window_events"
+    id = pk()
+    window_id = ref("order_windows")
+    actor_id = ref("users")
+    actor = db.relationship(User)
+    action = label(32)
+    reason = label(300)
+    recorded = db.Column(db.DateTime, default=now, nullable=False)
+
+
+class Listing(db.Model):
+    __tablename__ = "window_listings"
+    id = pk()
+    window_id = ref("order_windows")
+    price_id = ref("price_versions")
+    __table_args__ = (
+        db.UniqueConstraint("window_id", "price_id", name="uq_window_price"),
+    )
+
+
+class CartLine(db.Model):
+    __tablename__ = "cart_lines"
+    id = pk()
+    user_id = ref("users")
+    product_id = ref("products")
+    price_id = ref("price_versions")
+    quantity = db.Column(db.Integer, nullable=False)
+    product = db.relationship(Product)
+    price = db.relationship(Price)
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "product_id", name="uq_cart_product"),
+    )
+
+
+class Order(db.Model):
+    __tablename__ = "orders"
+    id = pk()
+    user_id = ref("users")
+    window_id = ref("order_windows")
+    window = db.relationship(Window)
+    public_ref = db.Column(db.String(48), nullable=False, unique=True)
+    token = db.Column(db.String(64), nullable=False, unique=True)
+    status = label(32)
+    method = label(12)
+    location = label(200)
+    instructions = label(300)
+    subtotal = db.Column(db.Numeric(12, 2), nullable=False)
+    fee = db.Column(db.Numeric(12, 2), nullable=False)
+    total = db.Column(db.Numeric(12, 2), nullable=False)
+    currency = label(3)
+    created = db.Column(db.DateTime, nullable=False, default=now)
+    items = db.relationship("OrderItem", order_by="OrderItem.id")
+
+
+class OrderItem(db.Model):
+    __tablename__ = "order_items"
+    id = pk()
+    order_id = ref("orders")
+    product_id = ref("products")
+    price_id = ref("price_versions")
+    confirmation_id = ref("stock_confirmations")
+    supplier_id = ref("suppliers")
+    cost = db.Column(db.Numeric(12, 2), nullable=False)
+    name = label()
+    unit = label(48)
+    quantity = db.Column(db.Integer, nullable=False)
+    sale = db.Column(db.Numeric(12, 2), nullable=False)
+    total = db.Column(db.Numeric(12, 2), nullable=False)

@@ -4,8 +4,8 @@ MODULES = {
     "customers": ("Customers", "Review accounts", "users", "blue", True),
     "suppliers": ("Shops", "Manage suppliers", "store", "gold", True),
     "inventory": ("Inventory", "Products & availability", "box", "mint", True),
-    "windows": ("Order windows", "Schedules & cutoffs", "clock", "purple", False),
-    "orders": ("Orders", "Master order list", "list", "rose", False),
+    "windows": ("Order windows", "Schedules & cutoffs", "clock", "purple", True),
+    "orders": ("Orders", "Master order list", "list", "rose", True),
     "procurement": ("Procurement", "Supplier purchase sheets", "cart", "blue", False),
     "packing": ("Packaging", "Packing by customer", "box", "gold", False),
     "delivery": ("Delivery", "Pickup & QR handover", "truck", "mint", False),
@@ -21,7 +21,7 @@ MODULES = {
 }
 SHOP = {
     "home": ("Home", "", "store", "mint", True),
-    "cart": ("Cart", "Items will appear here when shopping opens.", "cart", "gold", False),
-    "orders": ("Orders", "Your order history will appear here after checkout opens.", "list", "blue", False),
+    "cart": ("Cart", "Items will appear here when shopping opens.", "cart", "gold", True),
+    "orders": ("Orders", "Your order history will appear here after checkout opens.", "list", "blue", True),
     "profile": ("Profile", "", "user", "mint", True),
 }

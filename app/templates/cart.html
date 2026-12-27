@@ -1,0 +1,36 @@
+<h1>Your cart</h1>
+{% include 'timing.html' %}
+{% for line,price,amount,issue in rows %}
+<section class="panel">
+<div class="bar"><strong>{{line.product.name}}</strong><b>₦{{amount}}</b></div>
+<p>{{line.product.unit}} · ₦{{(price or line.price).sale}} each</p>
+{% if issue %}<p class="notice">{{issue}}</p>{% endif %}
+<form action="/cart" method="post" class="quant">
+<input type="hidden" name="csrf_token" value="{{csrf_token()}}"><input type="hidden" name="product" value="{{line.product_id}}">
+{% if price %}<input type="hidden" name="price" value="{{price.id}}">
+<input name="quantity" type="number" aria-label="Number of packs" value="{{line.quantity}}" min="1" max="999999" required>
+<button name="action" value="set">Update</button>{% endif %}
+<button name="action" value="remove" formnovalidate class="plain">Remove</button></form>
+</section>
+{% else %}<section class="panel"><h2>Your cart is empty</h2><a href="/">Browse groceries →</a></section>{% endfor %}
+{% if rows %}
+<a href="/">+ Continue shopping</a>
+<section class="panel">
+<h2>Checkout</h2>
+{% if not valid %}<p>Update or remove the highlighted items before checkout.</p>{% endif %}
+<form method="post" action="/checkout" id="checkout" data-subtotal="{{subtotal}}" data-fee="{{window.fee if window and window.fee is not none else '0.00'}}">
+<input type="hidden" name="csrf_token" value="{{csrf_token()}}"><input type="hidden" name="quote" value="{{quote or ''}}">
+{% if window %}
+<label><input type="radio" name="method" value="pickup" checked> Central pickup · Free</label>
+<p>{{window.pickup}}</p>
+{% if window.fee is not none %}
+<label><input type="radio" name="method" value="delivery"> Delivery · ₦{{window.fee}}</label>
+<div id="location" hidden><label>Hostel or lodge<input name="location" maxlength="200" value="{{profile.residence or ''}}"></label>
+<label>Delivery instructions<input name="instructions" maxlength="300"></label></div>
+{% endif %}{% endif %}
+<div class="row">Subtotal <b>₦{{subtotal}}</b></div>
+<div class="row">Delivery <b id="delivery-cost">₦0.00</b></div>
+<div class="row"><strong>Total</strong><strong id="grand-total">₦{{subtotal}}</strong></div>
+<p>Development checkout creates a pending order only. No payment will be taken.</p>
+<button id="place" {{'disabled' if not quote}}>{{'Place order' if quote else 'Checkout unavailable'}}</button>
+</form></section>{% endif %}

@@ -20,7 +20,7 @@
 {% for k,v in nav.items() %}
 <a href="{{link(k)}}" {{ 'aria-current=page' if page==k }}>{{icon(v[2])}}{{v[0]}}{% if not v[4] %}<small>Planned</small>{% endif %}</a>
 {% endfor %}
-</nav>{{logout()}}<footer>G6Cart · v0.3.1</footer>
+</nav>{{logout()}}<footer>G6Cart · v0.5.0</footer>
 </dialog>
 {% endif %}
 {% include 'feedback.html' %}
@@ -55,7 +55,7 @@
 {% endif %}</section>
 {% elif operator and page=='overview' %}
 <section class="hero"><div><small>SUPER ADMIN</small><h1>Operations</h1><a href="/admin/customers"><b>{{count}}</b> registered {{ 'student' if count==1 else 'students' }} {{icon('arrow')}}</a></div><img src="/static/bag.svg" alt=""></section>
-<a class="review-link" href="/admin/customers?state=pending">{{pending}} awaiting verification →</a><div class="bar"><h2>Quick access</h2><button id="layout" class="plain">{{icon('list')}} <span>List view</span></button></div>
+{% include "timing.html" %}<a class="review-link" href="/admin/customers?state=pending">{{pending}} awaiting verification →</a><div class="bar"><h2>Quick access</h2><button id="layout" class="plain">{{icon('list')}} <span>List view</span></button></div>
 <div id="tiles">
 {% for k,v in nav.items() if k!='overview' %}
 <a class="tile" href="{{link(k)}}"><div><i class="{{v[3]}}">{{icon(v[2])}}</i>{% if v[4] %}{{icon('arrow')}}{% else %}<small>Planned</small>{% endif %}</div><strong>{{v[0]}}</strong><span>{{v[1]}}</span></a>
@@ -78,12 +78,16 @@
 {% elif page=='settings' %}
 <h1>Settings</h1><section class="panel"><h2>Appearance</h2><p>Saved on this browser.</p><button class="theme">{{icon('moon')}} Dark mode</button></section>
 {% elif page=='home' %}
-<section class="hero"><div><small>CAMPUS GROCERIES</small><h1>Welcome, {{profile.full_name}}</h1><span>Ordering hasn’t opened yet.</span></div><img src="/static/bag.svg" alt=""></section>
-<h2>Shop by category</h2>
+<section class="hero"><div><small>CAMPUS GROCERIES</small><h1>Welcome, {{profile.full_name}}</h1><span>Browse your campus groceries.</span></div><img src="/static/bag.svg" alt=""></section>
+{% include "timing.html" %}<h2>Shop by category</h2>
 <form class="search"><input name="q" value="{{q}}" placeholder="Search groceries" aria-label="Search groceries"><button>Find</button></form>
 <div class="chips"><a href="/" class="pill">All</a>{% for c in categories %}<a class="pill {{'chosen' if c==category}}" href="{{url_for('auth.home',category=c)}}">{{c}}</a>{% endfor %}</div>
-<div id="tiles">{% for item in items %}<details class="tile"><summary><div class="art">{% if item.photo %}<img src="{{item.photo}}" alt="" loading="lazy">{% else %}{{item.image}}{% endif %}</div><strong>{{item.name}}</strong><span>{{item.unit}}</span><b>₦{{item.price}}</b></summary><p>{{item.description or item.category}}</p></details>
+<div id="tiles">{% for item in items %}<article class="tile"><details><summary><div class="art">{% if item.photo %}<img src="{{item.photo}}" alt="" loading="lazy">{% else %}{{item.image}}{% endif %}</div><strong>{{item.name}}</strong><span>{{item.unit}}</span><b>₦{{item.price}}</b></summary><p>{{item.description or item.category}}</p></details>
+{% if item.available %}<form action="/cart" method="post"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><input type="hidden" name="product" value="{{item.product_id}}"><input type="hidden" name="price" value="{{item.price_id}}"><input type="hidden" name="quantity" value="1"><button class="add" name="action" value="add">+ Add to cart</button></form>{% else %}<small>Out of stock</small>{% endif %}</article>
 {% else %}<p>No products available.</p>{% endfor %}</div>
+{% elif page=='windows' %}{% include 'windows.html' %}
+{% elif page=='cart' %}{% include 'cart.html' %}
+{% elif page=='orders' %}{% include 'orders.html' %}
 {% elif page!='activity' %}
 <section class="panel"><i class="{{nav[page][3]}}">{{icon(nav[page][2])}}</i><h1>{{nav[page][0]}}</h1>
 <p>{{nav[page][1]}}</p><p>Planned for a future release.</p><a href="/">← Back to {{'operations' if operator else 'home'}}</a></section>
@@ -95,6 +99,6 @@
 </section>
 {% endif %}
 {% if user and page not in ('home','overview') %}<p><a href="/">← {{'Operations' if operator else 'Home'}}</a></p>{% endif %}
-<footer>G6Cart · Development v0.3.1</footer></main>
+<footer>G6Cart · Development v0.5.0</footer></main>
 {% if user and not operator %}<nav class="bottom">{% for k,v in nav.items() %}<a href="{{link(k)}}" {{'aria-current=page' if k==page}}>{{icon(v[2])}}{{v[0]}}</a>{% endfor %}</nav>{% endif %}
 </body></html>
