@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campus groceries · Development</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f6ef;color:#133d2b;margin:0;font:16px/1.5 system-ui}
+main{max-width:440px;margin:5vh auto;padding:24px;background:white;border-radius:22px;overflow-wrap:anywhere}
+small{font-size:12px;letter-spacing:.1em;font-weight:700;color:#487055}
+h1{line-height:1.15}label{display:block;margin:14px 0;font-weight:550}
+input:not([type=checkbox]),button{font:inherit;display:block;width:100%;border:1px solid #adc3b7;border-radius:10px;padding:12px;margin-top:4px}
+button{background:#12633e;color:white;font-weight:700;cursor:pointer}a{color:#12633e}
+[role=alert]{color:#962820}p{margin-bottom:12px}
+</style>
+<main>
+<small>CAMPUS GROCERIES / LOCAL DEMO</small>
+{% if error %}<p role="alert">{{error}}</p>{% endif %}
+{% set registering = page == 'register' %}
+{% if registering or page == 'login' %}
+<h1>{{ 'Create an account' if registering else 'Sign in' }}</h1>
+{% if request.args.get('created') %}<p>Account created. Sign in with your email.</p>{% endif %}
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{csrf_token()}}">
+{% if registering %}
+<label>Full name<input name="name" maxlength="120" required></label>
+<label>Matric number<input name="matric" maxlength="50" required></label>
+<label>WhatsApp number<input type="tel" name="phone" placeholder="+234 …" required></label>
+<p>Use a WhatsApp-enabled number for optional service updates.</p>
+<label>Hostel or residence (optional)<input name="residence" maxlength="160"></label>
+{% endif %}
+<label>Email<input type="email" name="email" autocomplete="username" required></label>
+<label>Password {{ '(12–128 characters)' if registering }}<input name="password" type="password" autocomplete="{{'new-password' if registering else 'current-password'}}" minlength="12" maxlength="128" required></label>
+{% if registering %}
+<p>Demo terms and privacy notice · Use fictional details only. This local database stores your profile and sign-in events for testing. No orders or messages will be sent.</p>
+<label><input type="checkbox" name="terms" value="yes" required> I accept the demo terms and privacy notice.</label>
+<label><input type="checkbox" name="updates" value="yes"> Send me order updates on WhatsApp.</label>
+{% endif %}
+<button>{{ 'Create account' if registering else 'Sign in' }}</button>
+</form>
+<p><a href="{{'/login' if registering else '/register'}}">{{ 'Back to sign in' if registering else 'Create a student account' }}</a></p>
+{% else %}
+{% if page=='admin' %}<h1>Operations</h1><p>Registered students · {{count}}</p>
+{% else %}<h1>Welcome, {{profile.full_name}}</h1><p>WhatsApp order updates · {{ 'On' if profile.whatsapp_opt_in_at else 'Off' }}</p><p>No order window is scheduled yet.</p>{% endif %}
+<form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button>Sign out</button></form>
+{% endif %}
+</main></html>

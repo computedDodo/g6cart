@@ -1,0 +1,28 @@
+name: Foundation checks
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: grocery_test
+          MYSQL_ROOT_PASSWORD: local_ci_only
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping" --health-interval=5s --health-retries=20
+    env:
+      APP_ENV: testing
+      DATABASE_URL: mysql+pymysql://root:local_ci_only@127.0.0.1/grocery_test
+      SECRET_KEY: ephemeral-workflow-configuration-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt pytest cryptography ruff
+      - run: ruff check --select F,E9 app tests
+      - run: python -m flask --app wsgi db upgrade
+      - run: python -m flask --app wsgi db check
+      - run: python -m pytest -q
